@@ -4,22 +4,40 @@
  * survives Vite HMR via globalThis).
  */
 import path from "node:path";
-import contentConfig from "../content.config";
+import { buildContentConfig } from "../content.config";
 import { createContentStorage, type ContentStorage } from "./lib/content";
+import { getApiVersions } from "./lib/api-versions.server";
 
 const globalCache = globalThis as unknown as {
   __contentStorage?: Promise<ContentStorage>;
+  __contentStorageVersions?: string;
 };
 
-export function getContentStorage(): Promise<ContentStorage> {
-  globalCache.__contentStorage ??= createContentStorage(
-    contentConfig,
-    path.join(process.cwd(), "content"),
-    // File-backed by default: SQLite pages live in the OS page cache
-    // (evictable under pressure) instead of pinned process memory.
-    // Set CONTENT_DB=":memory:" to opt into the in-memory database.
-    process.env.CONTENT_DB ?? path.join(process.cwd(), ".content.db"),
-  );
+export async function getContentStorage(): Promise<ContentStorage> {
+  const versions = await getApiVersions();
+  const versionsKey = JSON.stringify(versions.map(v => v.version));
+
+  if (globalCache.__contentStorage && globalCache.__contentStorageVersions === versionsKey) {
+    return globalCache.__contentStorage;
+  }
+
+  if (globalCache.__contentStorage) {
+    globalCache.__contentStorage.then(storage => storage.close()).catch(() => {});
+  }
+
+  globalCache.__contentStorageVersions = versionsKey;
+  globalCache.__contentStorage = (async () => {
+    const config = buildContentConfig(versions);
+    return createContentStorage(
+      config,
+      path.join(process.cwd(), "content"),
+      // File-backed by default: SQLite pages live in the OS page cache
+      // (evictable under pressure) instead of pinned process memory.
+      // Set CONTENT_DB=":memory:" to opt into the in-memory database.
+      process.env.CONTENT_DB ?? path.join(process.cwd(), ".content.db"),
+    );
+  })();
+
   return globalCache.__contentStorage;
 }
 

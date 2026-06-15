@@ -1,6 +1,5 @@
 import { defineCollection, defineContentConfig, z } from "./app/lib/content";
 import {
-  API_VERSIONS,
   apiCollectionName,
   type ApiVersion,
 } from "./app/lib/api-versions";
@@ -79,21 +78,23 @@ function apiCollection(version: ApiVersion, locale: string) {
   });
 }
 
-const apiCollections = Object.fromEntries(
-  API_VERSIONS.flatMap((version) =>
-    ["en", "ja"].map((locale) => [
-      apiCollectionName(version.version, locale),
-      apiCollection(version, locale),
-    ]),
-  ),
-);
+export function buildContentConfig(apiVersions: ApiVersion[]) {
+  const apiCollections = Object.fromEntries(
+    apiVersions.flatMap((version) =>
+      ["en", "ja"].map((locale) => [
+        apiCollectionName(version.version, locale),
+        apiCollection(version, locale),
+      ]),
+    ),
+  );
 
-export default defineContentConfig({
-  collections: {
-    blog_en: blogCollection("en"),
-    blog_ja: blogCollection("ja"),
-    docs_en: docsCollection("en"),
-    docs_ja: docsCollection("ja"),
-    ...apiCollections,
-  },
-});
+  return defineContentConfig({
+    collections: {
+      blog_en: blogCollection("en"),
+      blog_ja: blogCollection("ja"),
+      docs_en: docsCollection("en"),
+      docs_ja: docsCollection("ja"),
+      ...apiCollections,
+    },
+  });
+}

@@ -1,21 +1,24 @@
 import { Form, Link } from "react-router";
 import { searchScoped, type SearchScope } from "../lib/search-scope";
 import { localizePath, requireLocale, t } from "../lib/i18n";
-import { API_VERSIONS, LATEST_API_VERSION } from "../lib/api-versions";
+import { getLatestApiVersion } from "../lib/api-versions";
+import { getApiVersions } from "../lib/api-versions.server";
 import type { Route } from "./+types/search";
 
 export async function loader({ params, request }: Route.LoaderArgs) {
+  const versions = await getApiVersions();
+  const latestVersion = getLatestApiVersion(versions)!;
   const url = new URL(request.url);
   const locale = requireLocale(params.lang, "/search", url.search);
 
   const query = url.searchParams.get("q")?.trim() ?? "";
   const scope = (url.searchParams.get("scope") ?? "all") as SearchScope;
-  const version = url.searchParams.get("v") ?? LATEST_API_VERSION.version;
+  const version = url.searchParams.get("v") ?? latestVersion.version;
 
-  if (!query) return { query, scope, version, results: [], locale };
+  if (!query) return { query, scope, version, results: [], locale, versions };
 
   const results = await searchScoped({ locale, query, scope, version, limit: 20 });
-  return { query, scope, version, results, locale };
+  return { query, scope, version, results, locale, versions };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -25,7 +28,7 @@ export function meta({ data }: Route.MetaArgs) {
 const SCOPE_LABELS = { all: "All", blog: "Blog", docs: "Docs", api: "API" } as const;
 
 export default function SearchPage({ loaderData }: Route.ComponentProps) {
-  const { query, scope, version, results, locale } = loaderData;
+  const { query, scope, version, results, locale, versions } = loaderData;
   const showVersion = scope === "api" || scope === "all";
 
   return (
@@ -38,7 +41,6 @@ export default function SearchPage({ loaderData }: Route.ComponentProps) {
           name="q"
           defaultValue={query}
           placeholder={t(locale, "searchPlaceholder")}
-          autoFocus
           className="w-full rounded-lg border border-gray-300 px-4 py-2.5 focus:border-blue-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800"
         />
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -55,13 +57,13 @@ export default function SearchPage({ loaderData }: Route.ComponentProps) {
               {SCOPE_LABELS[s]}
             </label>
           ))}
-          {showVersion && API_VERSIONS.length > 0 && (
+          {showVersion && versions.length > 0 && (
             <select
               name="v"
               defaultValue={version}
               className="ml-auto rounded-lg border border-gray-300 px-2 py-1 font-mono text-xs dark:border-gray-600 dark:bg-gray-800"
             >
-              {API_VERSIONS.map((v) => (
+              {versions.map((v) => (
                 <option key={v.version} value={v.version}>
                   API v{v.version}
                   {v.latest ? " (latest)" : ""}

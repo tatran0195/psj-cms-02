@@ -5,13 +5,14 @@ import { contentComponents } from "../components/content";
 import type { ParsedContent } from "../lib/content";
 import { localizePath, requireLocale, splitLocalePath, t } from "../lib/i18n";
 import {
-  API_VERSIONS,
-  LATEST_API_VERSION,
   apiCollectionName,
   isKnownVersion,
   parseApiSplat,
   versionedPath,
+  getLatestApiVersion,
+  type ApiVersion,
 } from "../lib/api-versions";
+import { getApiVersions } from "../lib/api-versions.server";
 import type { Route } from "./+types/api-docs";
 
 interface ApiNavItem {
@@ -21,12 +22,14 @@ interface ApiNavItem {
 }
 
 export async function loader({ params }: Route.LoaderArgs) {
+  const versions = await getApiVersions();
+  const latestVersion = getLatestApiVersion(versions)!;
   const splat = (params["*"] ?? "").replace(/\/+$/, "");
-  const [parsedVersion, rest] = parseApiSplat(splat);
+  const [parsedVersion, rest] = parseApiSplat(splat, versions);
   if (parsedVersion === null) throw data("Unknown API version", { status: 404 });
 
-  const version = parsedVersion === "redirect" ? LATEST_API_VERSION : parsedVersion;
-  const canonical = versionedPath(rest ? `/api/${rest}` : "/api", version);
+  const version = parsedVersion === "redirect" ? latestVersion : parsedVersion;
+  const canonical = versionedPath(rest ? `/api/${rest}` : "/api", version, latestVersion);
   const locale = requireLocale(params.lang, canonical);
 
   if (parsedVersion === "redirect") {
@@ -35,7 +38,7 @@ export async function loader({ params }: Route.LoaderArgs) {
       headers: { Location: localizePath(canonical, locale) },
     });
   }
-  if (!isKnownVersion(version.version)) throw data("Unknown API version", { status: 404 });
+  if (!isKnownVersion(version.version, versions)) throw data("Unknown API version", { status: 404 });
 
   const collection = apiCollectionName(version.version, locale);
 
@@ -60,6 +63,7 @@ export async function loader({ params }: Route.LoaderArgs) {
         entries: entries.slice(0, 8),
       })),
       total: items.length,
+      versions,
     };
   }
 
@@ -72,7 +76,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     title: string;
   }>(collection, path, { fields: ["path", "title"] });
 
-  return { kind: "page" as const, locale, version: version.version, doc, prev, next };
+  return { kind: "page" as const, locale, version: version.version, doc, prev, next, versions };
 }
 
 export function meta({ data }: Route.MetaArgs) {
@@ -85,9 +89,9 @@ export function meta({ data }: Route.MetaArgs) {
   return [{ title: `PSJ API Reference ${data?.version ?? ""}` }];
 }
 
-function VersionSwitcher({ current, locale }: { current: string; locale: "en" | "ja" }) {
+function VersionSwitcher({ current, locale, versions }: { current: string; locale: "en" | "ja"; versions: ApiVersion[] }) {
   const location = useLocation();
-  if (API_VERSIONS.length < 2) {
+  if (versions.length < 2) {
     return (
       <span className="inline-flex items-center rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-2.5 py-0.5 font-mono text-xs text-gray-500 dark:text-gray-400">
         v{current}
@@ -96,12 +100,13 @@ function VersionSwitcher({ current, locale }: { current: string; locale: "en" | 
   }
   const [, localeBare] = splitLocalePath(location.pathname);
   const bare = localeBare.replace(new RegExp(`^/api/${current.replace(/\./g, "\\.")}(?=/|$)`), "/api");
+  const latestVersion = getLatestApiVersion(versions)!;
   return (
     <div className="flex items-center gap-1">
-      {API_VERSIONS.map((v) => (
+      {versions.map((v) => (
         <Link
           key={v.version}
-          to={localizePath(versionedPath(bare, v), locale)}
+          to={localizePath(versionedPath(bare, v, latestVersion), locale)}
           className={
             v.version === current
               ? "rounded-md bg-violet-600 px-2.5 py-0.5 font-mono text-xs text-white"
@@ -129,10 +134,11 @@ function moduleColor(mod: string) {
 }
 
 export default function ApiDocs({ loaderData }: Route.ComponentProps) {
-  const { locale, version } = loaderData;
-  const isLatest = version === LATEST_API_VERSION.version;
-  const versionObj = API_VERSIONS.find((v) => v.version === version) ?? LATEST_API_VERSION;
-  const vPath = (p: string) => localizePath(versionedPath(p, versionObj), locale);
+  const { locale, version, versions } = loaderData;
+  const latestVersion = getLatestApiVersion(versions)!;
+  const isLatest = version === latestVersion.version;
+  const versionObj = versions.find((v) => v.version === version) ?? latestVersion;
+  const vPath = (p: string) => localizePath(versionedPath(p, versionObj, latestVersion), locale);
 
   if (loaderData.kind === "index") {
     return (
@@ -141,7 +147,7 @@ export default function ApiDocs({ loaderData }: Route.ComponentProps) {
         <div className="border-b border-gray-100 dark:border-gray-800 pb-6 mb-8">
           <div className="flex flex-wrap items-center gap-3 mb-2">
             <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">PSJ API Reference</h1>
-            <VersionSwitcher current={version} locale={locale} />
+            <VersionSwitcher current={version} locale={locale} versions={versions} />
           </div>
           <p className="text-sm text-gray-500 dark:text-gray-400">
             {loaderData.total} functions · release/{version} ·{" "}
@@ -209,7 +215,7 @@ export default function ApiDocs({ loaderData }: Route.ComponentProps) {
               </svg>
               API Reference
             </Link>
-            <VersionSwitcher current={version} locale={locale} />
+            <VersionSwitcher current={version} locale={locale} versions={versions} />
           </div>
 
           {/* Outdated version banner */}
@@ -220,8 +226,8 @@ export default function ApiDocs({ loaderData }: Route.ComponentProps) {
               </svg>
               <span className="text-amber-800 dark:text-amber-200">
                 You are viewing v{version}.{" "}
-                <Link to={localizePath(versionedPath(doc.path, LATEST_API_VERSION), locale)} className="underline font-medium">
-                  Switch to latest (v{LATEST_API_VERSION.version})
+                <Link to={localizePath(versionedPath(doc.path, latestVersion, latestVersion), locale)} className="underline font-medium">
+                  Switch to latest (v{latestVersion.version})
                 </Link>
               </span>
             </div>

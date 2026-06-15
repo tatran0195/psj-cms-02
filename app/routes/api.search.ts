@@ -7,22 +7,25 @@
  */
 import { searchScoped, isSearchScope } from "../lib/search-scope";
 import { DEFAULT_LOCALE, isLocale } from "../lib/i18n";
-import { API_VERSIONS, LATEST_API_VERSION } from "../lib/api-versions";
+import { getLatestApiVersion } from "../lib/api-versions";
+import { getApiVersions } from "../lib/api-versions.server";
 import type { Route } from "./+types/api.search";
 
 export async function loader({ request }: Route.LoaderArgs) {
+  const versions = await getApiVersions();
+  const latestVersion = getLatestApiVersion(versions)!;
   const url = new URL(request.url);
   const query = url.searchParams.get("q")?.trim() ?? "";
   const localeParam = url.searchParams.get("locale") ?? DEFAULT_LOCALE;
   const locale = isLocale(localeParam) ? localeParam : DEFAULT_LOCALE;
   const scopeParam = url.searchParams.get("scope") ?? "all";
   const scope = isSearchScope(scopeParam) ? scopeParam : "all";
-  const version = url.searchParams.get("v") ?? LATEST_API_VERSION.version;
+  const version = url.searchParams.get("v") ?? latestVersion.version;
 
   if (!query) {
     return {
       results: [],
-      versions: API_VERSIONS.map((v) => ({ version: v.version, latest: !!v.latest })),
+      versions: versions.map((v) => ({ version: v.version, latest: !!v.latest })),
     };
   }
 
@@ -42,6 +45,6 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   return {
     results,
-    versions: API_VERSIONS.map((v) => ({ version: v.version, latest: !!v.latest })),
+    versions: versions.map((v) => ({ version: v.version, latest: !!v.latest })),
   };
 }

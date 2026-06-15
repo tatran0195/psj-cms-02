@@ -58,8 +58,7 @@ export default function BlogPost({ loaderData }: Route.ComponentProps) {
           </h1>
           <div className="mt-2 flex items-center gap-3 text-sm text-gray-400 dark:text-gray-500">
             <time className="tabular-nums">{String(post.date ?? "")}</time>
-            {(post as Record<string, unknown>).tags &&
-              Array.isArray((post as Record<string, unknown>).tags) &&
+            {Array.isArray((post as Record<string, unknown>).tags) &&
               ((post as Record<string, unknown>).tags as string[]).map((tag: string) => (
                 <span key={tag} className="rounded-md bg-gray-100 dark:bg-gray-800 px-2 py-0.5 text-xs text-gray-500 dark:text-gray-400">
                   {tag}

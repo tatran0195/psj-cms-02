@@ -9,7 +9,7 @@
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createContentStorage } from "../app/lib/content";
-import config from "../content.config";
+import { buildContentConfig } from "../content.config";
 
 const COUNT = Number(process.argv[2] ?? 10_000);
 const PHASE = process.argv[3] ?? "all";
@@ -89,6 +89,8 @@ async function main() {
   const dbPath = process.env.CONTENT_DB ?? path.join(process.cwd(), ".stress.db");
   if (dbPath !== ":memory:") await rm(dbPath, { force: true });
   console.time("load");
+  const versions = [{ version: "5.1.0", branch: "release/5.1.0", latest: false }, { version: "5.2.0", branch: "release/5.2.0", latest: true }];
+  const config = buildContentConfig(versions);
   const storage = await createContentStorage(config, DIR, dbPath);
   console.timeEnd("load");
   mem("after load (parse+insert)");

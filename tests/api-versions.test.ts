@@ -5,12 +5,12 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
-  LATEST_API_VERSION,
   apiCollectionName,
   isKnownVersion,
   parseApiSplat,
   versionSlug,
   versionedPath,
+  type ApiVersion,
 } from "../app/lib/api-versions";
 import { cloneRepository } from "../app/lib/content/git";
 
@@ -22,36 +22,42 @@ describe("api version registry", () => {
     expect(apiCollectionName("5.1.0", "en")).toBe("api_5_1_0_en");
   });
 
+  const MOCK_VERSIONS: ApiVersion[] = [
+    { version: "5.1.0", branch: "release/5.1.0", latest: false },
+    { version: "5.2.0", branch: "release/5.2.0", latest: true  },
+  ];
+  const LATEST_API_VERSION = MOCK_VERSIONS[1];
+
   it("parses versioned /api splats", () => {
-    const [v51, restB] = parseApiSplat("5.1.0/psj-utility/cleardraw");
+    const [v51, restB] = parseApiSplat("5.1.0/psj-utility/cleardraw", MOCK_VERSIONS);
     expect(v51).not.toBe("redirect");
     expect((v51 as { version: string }).version).toBe("5.1.0");
     expect(restB).toBe("psj-utility/cleardraw");
 
-    const [index, restC] = parseApiSplat("5.1.0");
+    const [index, restC] = parseApiSplat("5.1.0", MOCK_VERSIONS);
     expect((index as { version: string }).version).toBe("5.1.0");
     expect(restC).toBe("");
   });
 
   it("unversioned splats redirect when alwaysShowVersion is on (default)", () => {
-    const [result, rest] = parseApiSplat("psj-utility/cleardraw");
+    const [result, rest] = parseApiSplat("psj-utility/cleardraw", MOCK_VERSIONS);
     expect(result).toBe("redirect");
     expect(rest).toBe("psj-utility/cleardraw");
   });
 
   it("flags unknown versions as null for 404 handling", () => {
-    const [unknown] = parseApiSplat("9.9.9/whatever");
+    const [unknown] = parseApiSplat("9.9.9/whatever", MOCK_VERSIONS);
     expect(unknown).toBeNull();
-    expect(isKnownVersion("9.9.9")).toBe(false);
-    expect(isKnownVersion("5.1.0")).toBe(true);
+    expect(isKnownVersion("9.9.9", MOCK_VERSIONS)).toBe(false);
+    expect(isKnownVersion("5.1.0", MOCK_VERSIONS)).toBe(true);
   });
 
   it("builds versioned public paths (always prefixed by default)", () => {
-    expect(versionedPath("/api/x", LATEST_API_VERSION)).toBe(
+    expect(versionedPath("/api/x", LATEST_API_VERSION, LATEST_API_VERSION)).toBe(
       `/api/${LATEST_API_VERSION.version}/x`,
     );
-    expect(versionedPath("/api/x", { version: "4.0.0" })).toBe("/api/4.0.0/x");
-    expect(versionedPath("/api", { version: "4.0.0" })).toBe("/api/4.0.0");
+    expect(versionedPath("/api/x", { version: "4.0.0" }, LATEST_API_VERSION)).toBe("/api/4.0.0/x");
+    expect(versionedPath("/api", { version: "4.0.0" }, LATEST_API_VERSION)).toBe("/api/4.0.0");
   });
 });
 

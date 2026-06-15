@@ -138,9 +138,12 @@ describe("urlOptions legacy mode (alwaysShowLocale/Version = false)", () => {
   it("restores Nuxt-style unprefixed default locale and unversioned latest", async () => {
     const { urlOptions } = await import("../app/lib/site.config");
     const { localeFromParam, localizePath } = await import("../app/lib/i18n");
-    const { parseApiSplat, versionedPath, LATEST_API_VERSION } = await import(
+    const { parseApiSplat, versionedPath } = await import(
       "../app/lib/api-versions"
     );
+    const MOCK_VERSIONS = [{ version: "5.1.0" }, { version: "5.2.0", latest: true }];
+    const LATEST_API_VERSION = MOCK_VERSIONS[1];
+
     const saved = { ...urlOptions };
     try {
       urlOptions.alwaysShowLocale = false;
@@ -151,10 +154,10 @@ describe("urlOptions legacy mode (alwaysShowLocale/Version = false)", () => {
       expect(localizePath("/blog", "en")).toBe("/blog");
       expect(localizePath("/blog", "ja")).toBe("/ja/blog");
 
-      const [latest, rest] = parseApiSplat("psj-utility/x");
+      const [latest, rest] = parseApiSplat("psj-utility/x", MOCK_VERSIONS);
       expect((latest as { version: string }).version).toBe(LATEST_API_VERSION.version);
       expect(rest).toBe("psj-utility/x");
-      expect(versionedPath("/api/x", LATEST_API_VERSION)).toBe("/api/x");
+      expect(versionedPath("/api/x", LATEST_API_VERSION, LATEST_API_VERSION)).toBe("/api/x");
     } finally {
       Object.assign(urlOptions, saved);
     }

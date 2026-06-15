@@ -11,11 +11,11 @@
 import { searchCollections } from "../content.server";
 import { collectionFor, type Locale } from "./i18n";
 import {
-  API_VERSIONS,
-  LATEST_API_VERSION,
   apiCollectionName,
   versionedPath,
+  getLatestApiVersion,
 } from "./api-versions";
+import { getApiVersions } from "./api-versions.server";
 import type { SearchSection } from "./content";
 
 export const SEARCH_SCOPES = ["all", "blog", "docs", "api"] as const;
@@ -46,10 +46,12 @@ export interface ScopedSearchOptions {
 export async function searchScoped(
   options: ScopedSearchOptions,
 ): Promise<ScopedSearchResult[]> {
+  const versions = await getApiVersions();
+  const latestVersion = getLatestApiVersion(versions)!;
   const scope: SearchScope = isSearchScope(options.scope) ? options.scope : "all";
   const limit = options.limit ?? 12;
   const apiVersion =
-    API_VERSIONS.find((v) => v.version === options.version) ?? LATEST_API_VERSION;
+    versions.find((v) => v.version === options.version) ?? latestVersion;
 
   const targets: { collection: string; scope: ScopedSearchResult["scope"]; version?: string }[] = [];
   if (scope === "all" || scope === "blog") {
@@ -74,7 +76,7 @@ export async function searchScoped(
         const [pathname, hash] = section.id.split("#");
         const url =
           target.scope === "api"
-            ? versionedPath(pathname, apiVersion) + (hash ? `#${hash}` : "")
+            ? versionedPath(pathname, apiVersion, latestVersion) + (hash ? `#${hash}` : "")
             : section.id;
         return { ...section, scope: target.scope, version: target.version, url };
       }),

@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 import { isSearchScope, searchScoped } from "../app/lib/search-scope";
 import { requireLocale } from "../app/lib/i18n";
 import { loader as apiSearchLoader } from "../app/routes/api.search";
-import { LATEST_API_VERSION } from "../app/lib/api-versions";
+import { getLatestApiVersion } from "../app/lib/api-versions";
+import { getApiVersions } from "../app/lib/api-versions.server";
 
 function call(params: Record<string, string>) {
   const url = new URL("http://test/api/search");
@@ -70,18 +71,22 @@ describe("searchScoped", () => {
   });
 
   it("api scope tags hits with the version and version-prefixed URLs", async () => {
+    const versions = await getApiVersions();
+    const latestVersion = getLatestApiVersion(versions)!;
     const results = await searchScoped({ locale: "en", query: "ClearDraw", scope: "api" });
     expect(results.length).toBeGreaterThan(0);
     for (const result of results) {
       expect(result.scope).toBe("api");
-      expect(result.version).toBe(LATEST_API_VERSION.version);
+      expect(result.version).toBe(latestVersion.version);
       expect(result.url).toMatch(
-        new RegExp(`^/api/${LATEST_API_VERSION.version.replace(/\./g, "\\.")}/`),
+        new RegExp(`^/api/${latestVersion.version.replace(/\./g, "\\.")}/`),
       );
     }
   });
 
   it("unknown version falls back to latest", async () => {
+    const versions = await getApiVersions();
+    const latestVersion = getLatestApiVersion(versions)!;
     const results = await searchScoped({
       locale: "en",
       query: "ClearDraw",
@@ -89,7 +94,7 @@ describe("searchScoped", () => {
       version: "0.0.0",
     });
     expect(results.length).toBeGreaterThan(0);
-    expect(results[0].version).toBe(LATEST_API_VERSION.version);
+    expect(results[0].version).toBe(latestVersion.version);
   });
 
   it("all scope mixes families and respects limit", async () => {

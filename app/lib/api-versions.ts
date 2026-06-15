@@ -1,13 +1,6 @@
 /**
  * PSJ API version registry — pure data, safe to import from routes
  * (client bundles) and from content.config.ts (server).
- *
- * Each entry maps a product version to the git branch (or tag) that
- * holds its content. The `latest` version is served at the unversioned
- * /api/... URLs; older versions live under /api/<version>/...
- *
- * Adding a release is one line here — collections, routes, search and
- * the version switcher pick it up automatically.
  */
 import { urlOptions } from "./site.config";
 
@@ -19,14 +12,6 @@ export interface ApiVersion {
   tag?: string;
   latest?: boolean;
 }
-
-export const API_VERSIONS: ApiVersion[] = [
-  { version: "5.1.0", branch: "release/5.1.0", latest: false },
-  { version: "5.2.0", branch: "release/5.2.0", latest: true  },
-];
-
-export const LATEST_API_VERSION: ApiVersion =
-  API_VERSIONS.find((v) => v.latest) ?? API_VERSIONS[API_VERSIONS.length - 1];
 
 const VERSION_SEGMENT = /^\d+\.\d+(\.\d+)?$/;
 
@@ -40,8 +25,12 @@ export function apiCollectionName(version: string, locale: string): string {
   return `api_${versionSlug(version)}_${locale}`;
 }
 
-export function isKnownVersion(segment: string): boolean {
-  return API_VERSIONS.some((v) => v.version === segment);
+export function isKnownVersion(segment: string, versions: ApiVersion[]): boolean {
+  return versions.some((v) => v.version === segment);
+}
+
+export function getLatestApiVersion(versions: ApiVersion[]): ApiVersion | undefined {
+  return versions.find((v) => v.latest) ?? versions[versions.length - 1];
 }
 
 /**
@@ -53,14 +42,16 @@ export function isKnownVersion(segment: string): boolean {
  */
 export function parseApiSplat(
   splat: string,
+  versions: ApiVersion[],
 ): [ApiVersion | null | "redirect", string] {
   const [first, ...rest] = splat.split("/").filter(Boolean);
   if (first && VERSION_SEGMENT.test(first)) {
-    const found = API_VERSIONS.find((v) => v.version === first);
+    const found = versions.find((v) => v.version === first);
     return found ? [found, rest.join("/")] : [null, rest.join("/")];
   }
   if (urlOptions.alwaysShowVersion) return ["redirect", splat];
-  return [LATEST_API_VERSION, splat];
+  const latest = getLatestApiVersion(versions);
+  return [latest ?? null, splat];
 }
 
 /**
@@ -68,8 +59,8 @@ export function parseApiSplat(
  * version. With alwaysShowVersion every version is explicit
  * (/api/5.1.0/...); otherwise the latest stays unversioned.
  */
-export function versionedPath(docPath: string, version: ApiVersion): string {
-  if (!urlOptions.alwaysShowVersion && version.version === LATEST_API_VERSION.version) {
+export function versionedPath(docPath: string, version: ApiVersion, latestVersion: ApiVersion): string {
+  if (!urlOptions.alwaysShowVersion && version.version === latestVersion.version) {
     return docPath;
   }
   return docPath.replace(/^\/api(\/|$)/, `/api/${version.version}$1`);
