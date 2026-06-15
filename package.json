@@ -1,0 +1,42 @@
+{
+  "name": "rr7-content",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "react-router build",
+    "dev": "react-router dev",
+    "start": "react-router-serve ./build/server/index.js",
+    "typecheck": "react-router typegen && tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@comark/react": "^0.4.0",
+    "@react-router/node": "7.16.0",
+    "@react-router/serve": "7.16.0",
+    "cmdk": "^1.1.1",
+    "comark": "^0.4.0",
+    "github-slugger": "^2.0.0",
+    "isbot": "^5.1.36",
+    "js-yaml": "^4.2.0",
+    "react": "^19.2.6",
+    "react-dom": "^19.2.6",
+    "react-router": "7.16.0",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@react-router/dev": "7.16.0",
+    "@tailwindcss/vite": "^4.2.2",
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22",
+    "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.2.3",
+    "tailwindcss": "^4.2.2",
+    "tsx": "^4.22.4",
+    "typescript": "^5.9.3",
+    "vite": "^8.0.3",
+    "vitest": "^4.1.8"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

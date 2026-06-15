@@ -1,0 +1,43 @@
+---
+title: MDX 構文
+description: fumadocs スタイルで MDX コンテンツを書く。
+order: 4
+---
+
+import { AutoTypeTable } from 'fumadocs-typescript/ui';
+
+# MDX 構文
+
+{/* このコメントはパース時に除去されます */}
+
+このページは **`.mdx` ファイル**で、[fumadocs](https://www.fumadocs.dev) と
+同じ書き方ができます：JSX コンポーネント、式プロパティ、カスタム見出し
+アンカー、コードブロックタイトル。
+
+<Callout title="注意" type="warning" count={2}>
+
+JSX ブロックコンポーネントは **Markdown の子要素**を受け取れます：
+
+- Markdown としてパース
+- React コンポーネントでレンダリング
+
+</Callout>
+
+## コンポーネントのプロパティ [#props]
+
+式プロパティはリテラルとして評価されます（実行はされません）：
+`count={3}`、`tags={["a", "b"]}`、`enabled`。
+
+インラインコンポーネントも使えます： <Badge color="green" label="MDX" /> このように。
+
+## コードブロック [#code]
+
+```ts title="content.config.ts" tab="設定"
+defineCollection({
+  type: "page",
+  source: { include: "ja/docs/**/*.{md,mdx}" },
+});
+```
+
+`title="..."` メタは fumadocs の rehype-code と同様に `<pre>` 要素の
+プロパティになります。

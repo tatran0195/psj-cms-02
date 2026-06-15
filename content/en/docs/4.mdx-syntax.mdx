@@ -1,0 +1,43 @@
+---
+title: MDX Syntax
+description: Author content in MDX, fumadocs style.
+order: 4
+---
+
+import { AutoTypeTable } from 'fumadocs-typescript/ui';
+
+# MDX Syntax
+
+{/* this comment is stripped at parse time */}
+
+This page is an **`.mdx` file** using the same authoring surface as
+[fumadocs](https://www.fumadocs.dev): JSX components, expression props,
+custom heading anchors and codeblock titles.
+
+<Callout title="Heads up" type="warning" count={2}>
+
+JSX block components accept **markdown children** — lists too:
+
+- parsed as markdown
+- rendered by React components
+
+</Callout>
+
+## Component props [#props]
+
+Expression props are evaluated as literals (never executed):
+`count={3}`, `tags={["a", "b"]}`, `enabled`.
+
+Inline components work mid-sentence: <Badge color="green" label="MDX" /> like that.
+
+## Code blocks [#code]
+
+```ts title="content.config.ts" tab="Config"
+defineCollection({
+  type: "page",
+  source: { include: "en/docs/**/*.{md,mdx}" },
+});
+```
+
+The `title="..."` meta lands on the `<pre>` element as a prop, same as
+fumadocs' rehype-code.
